@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.erp.mapper.WorkOrderMapper">
+
+    <resultMap type="WorkOrder" id="WorkOrderResult">
+        <id     property="id"           column="id"/>
+        <result property="orderNo"      column="order_no"/>
+        <result property="materialId"   column="material_id"/>
+        <result property="materialName" column="material_name"/>
+        <result property="planQty"      column="plan_qty"/>
+        <result property="doneQty"      column="done_qty"/>
+        <result property="workshop"     column="workshop"/>
+        <result property="status"       column="status"/>
+        <result property="planStart"    column="plan_start"/>
+        <result property="planEnd"      column="plan_end"/>
+    </resultMap>
+
+    <select id="selectWorkOrderList" resultMap="WorkOrderResult">
+        select w.id, w.order_no, w.material_id, m.name as material_name, w.plan_qty, w.done_qty,
+               w.workshop, w.status, w.plan_start, w.plan_end
+        from mf_work_order w
+        left join md_material m on m.id = w.material_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (w.order_no like concat('%', #{keyword}, '%') or m.name like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                and w.status = #{status}
+            </if>
+            <if test="workshop != null and workshop != ''">
+                and w.workshop = #{workshop}
+            </if>
+        </where>
+        order by w.plan_start desc, w.id desc
+    </select>
+
+    <select id="selectWorkOrderById" parameterType="Long" resultMap="WorkOrderResult">
+        select id, order_no, material_id, plan_qty, done_qty, workshop, status, plan_start, plan_end
+        from mf_work_order where id = #{id}
+    </select>
+
+    <update id="reportProgress">
+        update mf_work_order
+        set done_qty = #{doneQty},
+            status = case when #{doneQty} &gt;= plan_qty then '已完工'
+                          when #{doneQty} &gt; 0 then '生产中'
+                          else '待开工' end
+        where id = #{id}
+    </update>
+</mapper>

@@ -1,0 +1,171 @@
+# ERP 全栈实战题库 · Vue 3 入门到精通（24 题）
+
+一套能跑起来的「ERP / MES / BI / 财务」业务系统，**业务代码全部写好了，24 个 TODO 留给你写**。
+前后端、数据库、Docker 部署都是完整的，不是代码片段拼贴。
+
+- 前端：Vue 3.5 + Vite 5 + Element Plus 2.8 + Vue Router 4 + Pinia 2 + ECharts 5（目录与分层照搬**若依 RuoYi-Vue3**）
+- 后端：Spring Boot 2.7 + MyBatis + PageHelper，JDK8（**若依 RuoYi** 的 Controller / Service / Mapper / AjaxResult / startPage 那一套）
+- 数据库：MySQL 8，7 张表、约 380 行 2026 全年业务数据，`docker compose` 起
+- 答题方式：搜 `TODO V01` ~ `TODO V24`，在方法/组件里写；**不给参考答案**
+
+> 目录里的 `exercises/` 只有题面与验收清单，`frontend/src` 里只有空实现 + 注释。
+> 做完用 `bash tools/check-todos.sh` 看进度，用 `exercises/self-check.md` 对数字。
+
+---
+
+## 1. 五分钟跑起来
+
+### 方式 A：Docker 一键（推荐先跑通，看全貌）
+
+```bash
+cd docker
+docker compose up -d --build
+```
+
+- 前端 http://localhost:8090
+- 后端 http://localhost:8080/api/bi/kpi
+- MySQL 127.0.0.1:3307（erp / erp123456）
+
+详见 `docker/DEPLOYMENT.md`。
+
+### 方式 B：本地热更新（做题用这个）
+
+```bash
+# 1) 只要数据库（或自己装 MySQL 8 后执行 docker/mysql/init 下的两个 sql）
+cd docker && docker compose up -d mysql
+
+# 2) 后端（另开终端）
+cd backend
+mvn -DskipTests package
+java -jar target/erp-server.jar \
+  --spring.datasource.url="jdbc:mysql://127.0.0.1:3307/erp_practice?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" \
+  --spring.datasource.username=erp --spring.datasource.password=erp123456
+
+# 3) 前端
+cd frontend
+npm install
+npm run dev      # http://localhost:5173
+```
+
+登录账号：`admin/admin123`（也有 wangfang / lichen / zhaolei，密码都是 123456）。
+
+**开箱状态是「半成品」是对的**：图表空白 = V20 没做；分页不显示 = V08 没做；金额没有千分位 = V01 没做。
+每个没实现的地方页面里都写了 `TODO Vxx`，不会静默失败。
+
+---
+
+## 2. 题目怎么排的
+
+| 档位 | 题目 | 主题 | 你会学到 |
+|---|---|---|---|
+| L1 入门 | V01~V05 | 模板、插值、v-for/v-if、computed、事件、组件插槽 | 数据怎么摆到页面上 |
+| L2 进阶 | V06~V10 | 查询表单、rules 校验、分页组件（props/emit）、提交、状态渲染 | 一个 CRUD 页面的完整骨架 |
+| L3 提高 | V11~V15 | axios 拦截器、API 模块、路由守卫、路由参数、参数组装 | 页面如何和后端正确对接 |
+| L4 组合式 | V16~V19 | useTable、useDict、Pinia、防抖 | 从「会写页面」到「会写项目」 |
+| L5 精通 | V20~V24 | ECharts 封装、并行取数兜底、CSV 导出、权限指令、keep-alive | 通用组件与工程细节 |
+
+逐题表（文件、TODO 标记、依赖、用时）见 `exercises/index.md`。
+**建议先做 L1 全 5 题再往下**，成本低、正反馈快。
+
+---
+
+## 3. 目录结构
+
+```
+practice-vue-3-full-stack-erp/
+├── README.md                     ← 你在这里
+├── schema-and-api.md             ← 7 张表字段 + 全部接口 + 后端代码地图
+├── exercises/
+│   ├── L1-basics.md  L2-intermediate.md  L3-intermediate.md  L4-composition-state.md  L5-advanced.md
+│   ├── index.md                  ← 24 题 ↔ TODO 编号 ↔ 文件 ↔ 依赖
+│   └── self-check.md             ← 只有「应该有多少」，不给答案
+├── tools/
+│   ├── check-todos.sh            ← 扫描 TODO，输出每题完成情况
+│   └── smoke-api.sh              ← 后端接口冒烟
+├── backend/                      ← Spring Boot（可独立 mvn package）
+│   ├── pom.xml  Dockerfile
+│   └── src/main/java/com/erp/{common,config,controller,service,mapper,domain}
+│       src/main/resources/{application.yml, mapper/*.xml}
+├── frontend/                     ← Vue 3（可独立 npm run dev/build）
+│   ├── package.json  vite.config.js  Dockerfile  nginx.conf
+│   └── src/
+│       ├── api/          接口模块（V12 在这）
+│       ├── components/   StatCard / Pagination / BaseChart（V01/V08/V20）
+│       ├── composables/  useTable / useDict / useDebounce（V16/V17/V19）
+│       ├── directive/    permission.js（V23）
+│       ├── layout/       侧边栏 + 顶栏（V04/V24）
+│       ├── router/       路由表 + 守卫（V13）
+│       ├── store/        pinia user（V18）
+│       ├── utils/        request / auth / download（V11/V22）
+│       └── views/        dashboard、erp、mes、fi、bi 五个业务域
+└── docker/
+    ├── docker-compose.yml  .env.example  DEPLOYMENT.md
+    └── mysql/init/{01-schema.sql, 02-data.sql}
+```
+
+---
+
+## 4. 和若依（RuoYi）的关系
+
+没有直接 clone 若依仓库（那样 3 万行代码里找 24 个 TODO 不现实），而是**把若依的分层、命名、目录约定搬过来，裁成能独立跑的最小闭环**，你会看到熟悉的这些东西：
+
+| 若依里的东西 | 本项目对应 |
+|---|---|
+| `com.ruoyi.common.core.domain.AjaxResult` | `com.erp.common.AjaxResult` |
+| `TableDataInfo` / `BaseController.startPage()` / `getDataTable()` | 同名同用法 |
+| `@MapperScan` + `mapper/*.xml` + 动态 SQL | 一致 |
+| `ruoyi-ui/src/api/*.js` + `utils/request.js` | `frontend/src/api` + `utils/request.js` |
+| `store/modules/user.js` | 一致（新增 `hasPermi` 练习） |
+| `v-hasPermi` 指令 | `directive/permission.js`（待你实现） |
+| nginx `/prod-api/` 代理 | `frontend/nginx.conf` 的 `/api/` |
+
+差异（都是为了让「不装一堆中间件也能跑」）：
+- 去掉了 Redis / JWT 校验 / Swagger / 多数据源 / 代码生成器；登录只是个假 token。
+- 前端用 Vue 3 + Element Plus（若依新分支 RuoYi-Vue3 的技术栈），不是 Vue 2 + Element UI。
+- 没有 Lombok（避免 IDE 插件差异导致编译不过），实体是纯 getter/setter。
+
+想换成真若依继续练：把 `backend` 的 `domain/service/mapper` 照抄进去、前端把 `views/api` 拷进 ruoyi-ui，路由按 `exercises/index.md` 里的一一对应即可。
+
+---
+
+## 5. 评分标准（写完交回来评审时按这个打分）
+
+| 维度 | 权重 | 看什么 |
+|---|---|---|
+| 功能正确性 | 30 | 验收清单逐条过；数字对不对得上 `exercises/self-check.md` |
+| 边界与健壮性 | 20 | null / 空数组 / 0 / 超长文本 / 后端挂掉 / 快速连点 |
+| 代码质量 | 20 | 命名、重复代码、computed vs watch 的选择、有没有 `console.log` 残留 |
+| Vue 特性使用是否恰当 | 15 | 该用 computed 的地方没用 watch；该拆组件的地方堆在一个文件；`v-if` vs `v-show` |
+| 工程意识 | 15 | 是否复用已有工具（request / dict / Pagination）；改动是否影响其它页面 |
+
+每题题面里有「验收清单」，勾完再交。评审时我会重点看你**没做到的那几条**和**打算怎么改**。
+
+---
+
+## 6. 约定（避免你猜）
+
+- **枚举值就是中文**：`已完成`、`未收款`——真实项目里通常是数字码 + 字典表，这里简化成中文，方便肉眼对数据。
+- **金额**：后端 `BigDecimal`，JSON 里是数字；前端展示统一千分位 + 2 位小数，单位「元」。
+- **日期**：`yyyy-MM-dd` 字符串传输，`LocalDate` 落地，时区 `Asia/Shanghai`。
+- **分页参数**：`pageNum` 从 1 开始，`pageSize` 默认 10、上限 200。
+- **错误处理**：后端业务错误统一 `code=500` + 中文 `msg`，HTTP 状态仍是 200（若依风格），所以前端要判 `code` 而不只是看 HTTP 状态。
+- **不提供答案**：题面、锚点、排查顺序都有，就是不给你抄。卡超过 40 分钟再看一眼页面里已有的相似实现（工单页报工弹窗、订单列表 `formatMoney` 都是完整示例）。
+
+---
+
+## 7. 常被问到的几个点
+
+**Q：为什么页面打开图表是空的、分页也不见？**
+A：因为 V20 / V08 是 TODO。这不是 bug，是题目。
+
+**Q：我能直接改后端吗？**
+A：可以。后端是完整实现，但题目只考前端；如果你想加接口（比如 V22 改成后端导出），把改动说明写进 README 一起交。
+
+**Q：check-todos.sh 显示"完成"但页面还是不对？**
+A：它只检查 `TODO Vxx` 注释有没有被删。真正的验收看 `exercises/self-check.md` 的数字和你自己的验收清单。
+
+**Q：数据被我改乱了怎么办？**
+A：`cd docker && docker compose down -v && docker compose up -d --build`，一分钟回到初始状态。
+
+**Q：我能加依赖吗（比如 dayjs、xlsx）？**
+A：能，但先想清楚是不是 10 行代码能解决。题库故意只给 Element Plus + ECharts，训练的是"用现有工具解决问题"。

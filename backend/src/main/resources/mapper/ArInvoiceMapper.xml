@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.erp.mapper.ArInvoiceMapper">
+
+    <resultMap type="ArInvoice" id="ArInvoiceResult">
+        <id     property="id"             column="id"/>
+        <result property="invoiceNo"      column="invoice_no"/>
+        <result property="customerId"     column="customer_id"/>
+        <result property="customerName"   column="customer_name"/>
+        <result property="invoiceDate"    column="invoice_date"/>
+        <result property="dueDate"        column="due_date"/>
+        <result property="amount"         column="amount"/>
+        <result property="receivedAmount" column="received_amount"/>
+        <result property="status"         column="status"/>
+        <result property="overdueDays"    column="overdue_days"/>
+    </resultMap>
+
+    <select id="selectInvoiceList" resultMap="ArInvoiceResult">
+        select t.id, t.invoice_no, t.customer_id, t.customer_name, t.invoice_date, t.due_date,
+               t.amount, t.received_amount, t.status, t.overdue_days
+        from (
+            select i.id, i.invoice_no, i.customer_id, c.name as customer_name,
+                   i.invoice_date, i.due_date, i.amount, i.received_amount,
+                   case when i.received_amount &gt;= i.amount then '已收清'
+                        when i.received_amount &gt; 0 then '部分收款'
+                        else '未收款' end as status,
+                   greatest(datediff(curdate(), i.due_date), 0) as overdue_days
+            from fi_ar_invoice i
+            left join md_customer c on c.id = i.customer_id
+        ) t
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (t.invoice_no like concat('%', #{keyword}, '%') or t.customer_name like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                and t.status = #{status}
+            </if>
+            <if test="overdueOnly != null and overdueOnly == true">
+                and t.overdue_days &gt; 0 and t.received_amount &lt; t.amount
+            </if>
+        </where>
+        order by t.overdue_days desc, t.invoice_date desc
+    </select>
+</mapper>

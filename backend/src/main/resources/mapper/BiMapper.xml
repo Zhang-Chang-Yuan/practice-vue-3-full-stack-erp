@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.erp.mapper.BiMapper">
+
+    <!-- 首页 KPI 汇总 -->
+    <select id="selectKpi" resultType="java.util.LinkedHashMap">
+        select
+            (select ifnull(sum(total_amount), 0) from sd_sales_order
+              where status &lt;&gt; '已取消' and order_date &gt;= #{beginDate})                as salesAmount,
+            (select count(*) from sd_sales_order where order_date &gt;= #{beginDate})      as orderCount,
+            (select ifnull(sum(amount - received_amount), 0) from fi_ar_invoice)            as arOutstanding,
+            (select ifnull(sum(amount - received_amount), 0) from fi_ar_invoice
+              where due_date &lt; curdate() and received_amount &lt; amount)                   as overdueAmount,
+            (select ifnull(round(sum(done_qty) / sum(plan_qty) * 100, 1), 0)
+               from mf_work_order)                                                          as productionRate,
+            (select count(*) from mf_work_order where status in ('待开工', '生产中'))        as runningWorkOrders
+    </select>
+
+    <!-- 近 N 个月销售趋势 -->
+    <select id="selectSalesTrend" resultType="java.util.LinkedHashMap">
+        select date_format(order_date, '%Y-%m') as month,
+               ifnull(sum(total_amount), 0)     as amount
+        from sd_sales_order
+        where status &lt;&gt; '已取消'
+          and order_date &gt;= date_sub(date_format(curdate(), '%Y-%m-01'), interval #{months} - 1 month)
+        group by date_format(order_date, '%Y-%m')
+        order by month
+    </select>
+
+    <!-- 客户销售额 TOP N -->
+    <select id="selectTopCustomers" resultType="java.util.LinkedHashMap">
+        select c.name                          as customerName,
+               ifnull(sum(o.total_amount), 0)  as amount
+        from sd_sales_order o
+        inner join md_customer c on c.id = o.customer_id
+        where o.status &lt;&gt; '已取消'
+        group by c.id, c.name
+        order by amount desc
+        limit #{limit}
+    </select>
+
+    <!-- 物料分类销售占比 -->
+    <select id="selectCategoryShare" resultType="java.util.LinkedHashMap">
+        select m.category                    as category,
+               ifnull(sum(i.amount), 0)      as amount
+        from sd_sales_order_item i
+        inner join md_material m on m.id = i.material_id
+        inner join sd_sales_order o on o.id = i.order_id
+        where o.status &lt;&gt; '已取消'
+        group by m.category
+        order by amount desc
+    </select>
+
+    <!-- 工单状态分布 -->
+    <select id="selectWorkOrderStatus" resultType="java.util.LinkedHashMap">
+        select status as status, count(*) as count
+        from mf_work_order
+        group by status
+        order by count desc
+    </select>
+
+    <!-- 应收账龄分档 -->
+    <select id="selectAging" resultType="java.util.LinkedHashMap">
+        select t.bucket as bucket,
+               count(*) as count,
+               ifnull(sum(t.balance), 0) as amount
+        from (
+            select case
+                       when greatest(datediff(curdate(), due_date), 0) = 0 then '未到期'
+                       when datediff(curdate(), due_date) &lt;= 30 then '逾期1-30天'
+                       when datediff(curdate(), due_date) &lt;= 60 then '逾期31-60天'
+                       when datediff(curdate(), due_date) &lt;= 90 then '逾期61-90天'
+                       else '逾期90天以上'
+                   end as bucket,
+                   (amount - received_amount) as balance
+            from fi_ar_invoice
+            where received_amount &lt; amount
+        ) t
+        group by t.bucket
+        order by field(t.bucket, '未到期', '逾期1-30天', '逾期31-60天', '逾期61-90天', '逾期90天以上')
+    </select>
+</mapper>

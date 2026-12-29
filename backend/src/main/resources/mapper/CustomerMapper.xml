@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.erp.mapper.CustomerMapper">
+
+    <resultMap type="Customer" id="CustomerResult">
+        <id     property="id"          column="id"/>
+        <result property="code"        column="code"/>
+        <result property="name"        column="name"/>
+        <result property="industry"    column="industry"/>
+        <result property="contact"     column="contact"/>
+        <result property="phone"       column="phone"/>
+        <result property="creditLimit" column="credit_limit"/>
+        <result property="salesman"    column="salesman"/>
+        <result property="status"      column="status"/>
+        <result property="createDate"  column="create_date"/>
+    </resultMap>
+
+    <sql id="selectCustomerVo">
+        select id, code, name, industry, contact, phone, credit_limit, salesman, status, create_date
+        from md_customer
+    </sql>
+
+    <select id="selectCustomerList" parameterType="Customer" resultMap="CustomerResult">
+        <include refid="selectCustomerVo"/>
+        <where>
+            <if test="name != null and name != ''">
+                and (name like concat('%', #{name}, '%') or code like concat('%', #{name}, '%'))
+            </if>
+            <if test="industry != null and industry != ''">
+                and industry = #{industry}
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+        order by id
+    </select>
+
+    <select id="selectCustomerById" parameterType="Long" resultMap="CustomerResult">
+        <include refid="selectCustomerVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="countByCode" resultType="int">
+        select count(1) from md_customer
+        where code = #{code}
+        <if test="excludeId != null">
+            and id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insertCustomer" parameterType="Customer" useGeneratedKeys="true" keyProperty="id">
+        insert into md_customer (code, name, industry, contact, phone, credit_limit, salesman, status, create_date)
+        values (#{code}, #{name}, #{industry}, #{contact}, #{phone}, #{creditLimit}, #{salesman}, #{status}, #{createDate})
+    </insert>
+
+    <update id="updateCustomer" parameterType="Customer">
+        update md_customer
+        <set>
+            <if test="code != null">code = #{code},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="industry != null">industry = #{industry},</if>
+            <if test="contact != null">contact = #{contact},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="creditLimit != null">credit_limit = #{creditLimit},</if>
+            <if test="salesman != null">salesman = #{salesman},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteCustomerById" parameterType="Long">
+        delete from md_customer where id = #{id}
+    </delete>
+</mapper>

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.erp.mapper.SalesOrderMapper">
+
+    <resultMap type="SalesOrder" id="SalesOrderResult">
+        <id     property="id"           column="id"/>
+        <result property="orderNo"      column="order_no"/>
+        <result property="customerId"   column="customer_id"/>
+        <result property="customerName" column="customer_name"/>
+        <result property="orderDate"    column="order_date"/>
+        <result property="status"       column="status"/>
+        <result property="currency"     column="currency"/>
+        <result property="totalAmount"  column="total_amount"/>
+        <result property="salesman"     column="salesman"/>
+    </resultMap>
+
+    <resultMap type="SalesOrderItem" id="SalesOrderItemResult">
+        <id     property="id"           column="id"/>
+        <result property="orderId"      column="order_id"/>
+        <result property="materialId"   column="material_id"/>
+        <result property="materialName" column="material_name"/>
+        <result property="qty"          column="qty"/>
+        <result property="price"        column="price"/>
+        <result property="amount"       column="amount"/>
+    </resultMap>
+
+    <select id="selectOrderList" resultMap="SalesOrderResult">
+        select o.id, o.order_no, o.customer_id, c.name as customer_name, o.order_date,
+               o.status, o.currency, o.total_amount, o.salesman
+        from sd_sales_order o
+        left join md_customer c on c.id = o.customer_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (o.order_no like concat('%', #{keyword}, '%') or c.name like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                and o.status = #{status}
+            </if>
+            <if test="beginDate != null and beginDate != ''">
+                and o.order_date &gt;= #{beginDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                and o.order_date &lt;= #{endDate}
+            </if>
+        </where>
+        order by o.order_date desc, o.id desc
+    </select>
+
+    <select id="selectOrderById" parameterType="Long" resultMap="SalesOrderResult">
+        select o.id, o.order_no, o.customer_id, c.name as customer_name, o.order_date,
+               o.status, o.currency, o.total_amount, o.salesman
+        from sd_sales_order o
+        left join md_customer c on c.id = o.customer_id
+        where o.id = #{id}
+    </select>
+
+    <select id="selectItemsByOrderId" parameterType="Long" resultMap="SalesOrderItemResult">
+        select i.id, i.order_id, i.material_id, m.name as material_name, i.qty, i.price, i.amount
+        from sd_sales_order_item i
+        left join md_material m on m.id = i.material_id
+        where i.order_id = #{orderId}
+        order by i.id
+    </select>
+
+    <insert id="insertOrder" parameterType="SalesOrder" useGeneratedKeys="true" keyProperty="id">
+        insert into sd_sales_order (order_no, customer_id, order_date, status, currency, total_amount, salesman)
+        values (#{orderNo}, #{customerId}, #{orderDate}, #{status}, #{currency}, #{totalAmount}, #{salesman})
+    </insert>
+
+    <update id="updateStatus">
+        update sd_sales_order set status = #{status} where id = #{id}
+    </update>
+</mapper>
