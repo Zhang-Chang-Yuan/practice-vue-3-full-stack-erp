@@ -14,9 +14,8 @@
       >
         <!-- 菜单项：由 routes 表自动生成，避免写死一堆 el-menu-item -->
         <el-menu-item v-for="item in menuList" :key="item.path" :index="'/' + item.path">
-          <!-- TODO V04-1：把这里的占位方块换成动态图标 -->
-          <!-- 提示：<component :is="item.meta.icon" /> 配合 main.js 里的全局图标注册可以直接用 -->
-          <span class="menu-icon-placeholder">□</span>
+          <!-- main.js 已全局注册 @element-plus/icons-vue，图标名直接来自路由 meta.icon -->
+          <el-icon><component :is="item.meta.icon" /></el-icon>
           <span>{{ item.meta.title }}</span>
         </el-menu-item>
       </el-menu>
@@ -52,15 +51,12 @@
       </el-header>
 
       <el-main class="app-main">
-        <!--
-          TODO V24：页面缓存
-            1) 改成 <router-view v-slot="{ Component }"> + <keep-alive :include="cachedViews"> 的写法
-            2) cachedViews 从路由 meta.keepAlive 来（例如客户、订单、工单三个列表页设 true）
-            3) 被缓存的页面里用 onActivated 决定「回来时要不要刷新列表」，
-               避免「切走再回来数据还是旧的」或者「每次都重新请求」两种极端
-          验收：在客户列表翻到第 2 页 → 去工单 → 再回来，还在第 2 页且滚动位置保留
-        -->
-        <router-view />
+        <!-- 只缓存 meta.keepAlive === true 的列表页；组件 name 与路由 name 对齐 -->
+        <router-view v-slot="{ Component }">
+          <keep-alive :include="cachedViews">
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </el-main>
     </el-container>
   </el-container>
@@ -68,29 +64,42 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { routes } from '@/router'
 import { useUserStore } from '@/store/modules/user'
 
 const route = useRoute()
-const router = useRouter()
 const userStore = useUserStore()
 
+// Layout 的 children（业务页面）；登录页不在 Layout 下
+const layoutChildren = routes.find((r) => r.path === '/')?.children || []
+
 // 业务菜单 = Layout 的 children（登录页不在菜单里）
-const menuList = computed(() => {
-  const layoutRoute = routes.find((r) => r.path === '/')
-  return (layoutRoute?.children || []).filter((r) => !r.meta?.hidden)
+const menuList = computed(() => layoutChildren.filter((r) => !r.meta?.hidden))
+
+// keep-alive 的 include 匹配组件 name（与路由 name 保持一致），详情页等不缓存
+const cachedViews = computed(() =>
+  layoutChildren
+    .filter((r) => r.meta?.keepAlive === true && !r.meta?.hidden && r.name)
+    .map((r) => r.name)
+)
+
+// 菜单高亮：子页面（如订单详情 /erp/salesOrder/detail/1）高亮父菜单。
+// el-menu 的 default-active 只认完全相等的 index，所以这里做「最长前缀匹配」。
+const activeMenu = computed(() => {
+  const fullPaths = menuList.value
+    .map((r) => '/' + r.path)
+    .sort((a, b) => b.length - a.length)
+  const matched = fullPaths.find(
+    (full) => route.path === full || route.path.startsWith(full + '/')
+  )
+  return matched || route.path
 })
 
-// 菜单高亮
-// TODO V04-2：子页面（例如订单详情 /erp/salesOrder/detail/1）应该高亮它的父菜单
-//   思路：如果 route.path 以某个菜单 path 开头，就返回该菜单的 '/' + path
-const activeMenu = computed(() => route.path)
-
-function handleCommand(command) {
+async function handleCommand(command) {
   if (command === 'logout') {
-    userStore.logout()
-    router.push('/login')
+    // logout 内部会清空登录态并跳转 /login
+    await userStore.logout()
   }
 }
 </script>
@@ -138,14 +147,6 @@ function handleCommand(command) {
 .sidebar :deep(.el-menu-item.is-active) {
   background: #1f2d3d !important;
   border-right: 3px solid #409eff;
-}
-
-.menu-icon-placeholder {
-  display: inline-block;
-  width: 24px;
-  text-align: center;
-  margin-right: 4px;
-  color: #7a8699;
 }
 
 .sidebar-footer {

@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Layout from '@/layout/index.vue'
+import { getToken } from '@/utils/auth'
 
 /**
  * 路由表（若依风格：Layout 做壳，业务页面做 children）
@@ -27,13 +28,13 @@ export const routes = [
         path: 'erp/customer',
         name: 'Customer',
         component: () => import('@/views/erp/customer/index.vue'),
-        meta: { title: '客户管理', icon: 'User' }
+        meta: { title: '客户管理', icon: 'User', keepAlive: true }
       },
       {
         path: 'erp/salesOrder',
         name: 'SalesOrder',
         component: () => import('@/views/erp/salesOrder/index.vue'),
-        meta: { title: '销售订单', icon: 'Document' }
+        meta: { title: '销售订单', icon: 'Document', keepAlive: true }
       },
       {
         path: 'erp/salesOrder/detail/:id',
@@ -45,7 +46,7 @@ export const routes = [
         path: 'mes/workOrder',
         name: 'WorkOrder',
         component: () => import('@/views/mes/workOrder/index.vue'),
-        meta: { title: '生产工单', icon: 'SetUp' }
+        meta: { title: '生产工单', icon: 'SetUp', keepAlive: true }
       },
       {
         path: 'fi/arInvoice',
@@ -71,13 +72,19 @@ const router = createRouter({
 
 // 全局前置守卫
 router.beforeEach((to, from, next) => {
-  // TODO V13：路由守卫
-  //   1) document.title = (to.meta.title ? to.meta.title + ' - ' : '') + 'ERP 练习台'
-  //   2) 没有 token 且目标不是 /login → next('/login')
-  //   3) 已有 token 还去 /login → next('/dashboard')
-  //   4) 其余 next()
-  // 现在直接放行，所以不登录也能进系统
-  next()
+  // 浏览器标签标题跟着页面走
+  document.title = (to.meta.title ? to.meta.title + ' - ' : '') + 'ERP 练习台'
+
+  const token = getToken()
+  if (!token && to.path !== '/login') {
+    // 未登录访问业务页，一律踢回登录页
+    next('/login')
+  } else if (token && to.path === '/login') {
+    // 已登录再访问登录页，直接回工作台
+    next('/dashboard')
+  } else {
+    next()
+  }
 })
 
 export default router

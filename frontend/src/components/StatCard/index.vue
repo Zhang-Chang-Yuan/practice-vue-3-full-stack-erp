@@ -10,10 +10,11 @@
       <span v-if="unit" class="stat-unit">{{ unit }}</span>
     </div>
 
-    <!-- TODO V01-2：trend 不为 null 时显示趋势 -->
-    <!-- 规则：trend > 0 → 绿色 ↑ + 百分比；trend < 0 → 红色 ↓ + 百分比；等于 0 → 灰色 — -->
-    <!-- 用 v-if / v-else-if / v-else 三选一，别用 v-show 堆两个元素 -->
+    <!-- 趋势行：trend 为 null 显示占位；> 0 绿色 ↑；< 0 红色 ↓；= 0 灰色 — -->
     <div v-if="trend === null" class="stat-trend stat-trend--empty">较上月 —</div>
+    <div v-else-if="trend > 0" class="stat-trend stat-trend--up">↑ {{ trendText }}</div>
+    <div v-else-if="trend < 0" class="stat-trend stat-trend--down">↓ {{ trendText }}</div>
+    <div v-else class="stat-trend stat-trend--flat">—</div>
 
     <div class="stat-extra">
       <slot />
@@ -34,18 +35,27 @@ const props = defineProps({
 })
 
 /**
- * 数字展示
- *
- * TODO V01-1：实现 displayValue
+ * 数字展示（验收见 exercises/L1-basics.md 第 1 题）
  *   1) value 为 null / undefined / '' → 返回 '--'
  *   2) 数字按 precision 四舍五入后「千分位」展示，例如 27747133.4 + precision 2 → 27,747,133.40
- *   3) 不要用 toFixed 直接拼，先 toFixed 再拆整数位加逗号（或者用 toLocaleString）
- *   4) 如果嫌麻烦，用 Intl.NumberFormat('zh-CN', { minimumFractionDigits: precision, maximumFractionDigits: precision })
- *   验收见 exercises/L1-basics.md 第 1 题
+ *   3) 非数字（NaN）同样兜底为 '--'，避免出现 NaN
+ *   4) 用 Intl.NumberFormat('zh-CN', { minimumFractionDigits: precision, maximumFractionDigits: precision })
  */
 const displayValue = computed(() => {
-  return props.value === null || props.value === undefined ? '--' : props.value
+  const raw = props.value
+
+  if (raw === null || raw === undefined || raw === '') return '--'
+
+  const num = Number(raw)
+  if (Number.isNaN(num)) return '--'
+
+  return new Intl.NumberFormat('zh-CN', {
+    minimumFractionDigits: props.precision,
+    maximumFractionDigits: props.precision
+  }).format(num)
 })
+
+const trendText = computed(() => `${Math.abs(props.trend ?? 0).toFixed(1)}%`)
 </script>
 
 <style scoped>
@@ -102,4 +112,8 @@ const displayValue = computed(() => {
   font-size: 12px;
   color: #909399;
 }
+
+.stat-trend--up   { color: #67c23a; }  /* 绿 */
+.stat-trend--down { color: #f56c6c; }  /* 红 */
+.stat-trend--flat { color: #909399; }  /* 灰 */
 </style>

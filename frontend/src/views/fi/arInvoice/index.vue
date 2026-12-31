@@ -23,12 +23,7 @@
           <el-button icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
         <div class="spacer" />
-        <!--
-          TODO V22-2：导出按钮接上 exportCsv
-            要求：传当前列表 rows、列定义 columns（发票号/客户/开票日/到期日/应收/已收/余额/状态/逾期天数）、
-                  文件名带日期，例如 `应收账龄_2026-12-27`
-            验收：点导出得到 csv，用 Excel 打开中文不乱码，行数与表格一致（不只当前页 → 自己判断导出全部还是本页，并在 README 说明）
-        -->
+        <!-- 导出当前页为 CSV（文件名带日期），逻辑见 utils/download.js 的 exportCsv -->
         <el-button type="success" icon="Download" @click="handleExport">导出 CSV</el-button>
       </el-form>
 
@@ -129,7 +124,7 @@ function summaryMethod({ columns, data }) {
   })
 }
 
-// 导出列定义（供 TODO V22-2 使用）
+// 导出列定义（8 列：金额导出原始值，方便财务二次计算）
 const columns = [
   { label: '发票号', prop: 'invoiceNo' },
   { label: '客户', prop: 'customerName' },
@@ -142,7 +137,6 @@ const columns = [
 ]
 
 function handleExport() {
-  // TODO V22-2
   const today = new Date().toISOString().slice(0, 10)
   exportCsv(rows.value, columns, '应收账龄_' + today)
 }

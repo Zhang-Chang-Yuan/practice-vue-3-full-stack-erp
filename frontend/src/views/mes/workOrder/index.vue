@@ -19,37 +19,30 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">查询</el-button>
+          <el-button type="primary" icon="Search" :loading="loading" @click="handleQuery">查询</el-button>
           <el-button icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
 
-      <!--
-        TODO V05：加载态与空态
-          1) 表格加 v-loading="loading"（现在没有，数据加载期间是一片空白）
-          2) 数据为空时不要只显示「暂无数据」四个小字：
-             用 <template #empty><el-empty description="没有符合条件的工单" :image-size="80" /></template>
-          3) 再顺手把「查询中…」期间的按钮禁用掉（:loading），避免连点
-      -->
-      <el-table :data="rows" border stripe>
+      <el-table :data="rows" v-loading="loading" border stripe>
         <el-table-column prop="orderNo" label="工单号" width="150" />
         <el-table-column prop="materialName" label="产出物料" min-width="180" show-overflow-tooltip />
         <el-table-column prop="workshop" label="车间" width="120" />
         <el-table-column prop="planQty" label="计划数" width="90" align="right" />
         <el-table-column prop="doneQty" label="完工数" width="90" align="right" />
 
-        <!--
-          TODO V10：进度列
-            要求：
-              - 用 el-progress 展示 doneQty / planQty 的百分比（:percentage 要取整、不能超过 100）
-              - 有文字：:text-inside 或 :format="p => p + '%'"，自己定
-              - 颜色：100% 用 success 状态，< 30% 用 exception，其余默认
-              - 旁边再放一个状态 el-tag，颜色用 dict.typeOf(row.status)
-            验收：已完工的工单进度条满格变绿；计划 500 完工 60 的工单显示 12%
-        -->
-        <el-table-column label="生产进度" min-width="200">
+        <el-table-column label="生产进度" min-width="220">
           <template #default="{ row }">
-            <span class="progress-placeholder">{{ row.doneQty }} / {{ row.planQty }}（TODO V10）</span>
+            <div class="progress-cell">
+              <el-progress
+                class="progress-bar"
+                :percentage="progressOf(row)"
+                :status="progressStatus(row)"
+                :stroke-width="14"
+                :show-text="false"
+              />
+              <span class="progress-text" :class="progressStatus(row)">{{ progressOf(row) }}%</span>
+            </div>
           </template>
         </el-table-column>
 
@@ -67,6 +60,10 @@
             <el-button v-hasPermi="['mes:workOrder:report']" link type="primary" @click="openReport(row)">报工</el-button>
           </template>
         </el-table-column>
+
+        <template #empty>
+          <el-empty description="没有符合条件的工单" :image-size="80" />
+        </template>
       </el-table>
 
       <Pagination v-model:page="query.pageNum" v-model:limit="query.pageSize" :total="total" @pagination="getList" />
@@ -95,6 +92,8 @@ import { ElMessage } from 'element-plus'
 import Pagination from '@/components/Pagination/index.vue'
 import { listWorkOrder, reportWorkOrder } from '@/api/workOrder'
 import { useDict } from '@/composables/useDict'
+
+defineOptions({ name: 'WorkOrder' })
 
 const WORKSHOPS = ['总装一车间', '总装二车间', '机加车间', '电装车间']
 const dict = useDict('workOrderStatus')
@@ -129,6 +128,23 @@ function handleReset() {
   handleQuery()
 }
 
+// ---- 进度条 ----
+// 百分比取整并限制在 0~100；计划数为 0 时按 0% 处理，避免除零
+function progressOf(row) {
+  const planQty = Number(row.planQty) || 0
+  const doneQty = Number(row.doneQty) || 0
+  if (!planQty) return 0
+  return Math.max(0, Math.min(100, Math.round((doneQty / planQty) * 100))) || 0
+}
+
+// 100% 绿色成功态；低于 30% 红色异常态；其余默认蓝色
+function progressStatus(row) {
+  const percentage = progressOf(row)
+  if (percentage === 100) return 'success'
+  if (percentage < 30) return 'exception'
+  return ''
+}
+
 // ---- 报工 ----
 const reportVisible = ref(false)
 const reporting = ref(false)
@@ -157,8 +173,31 @@ onMounted(getList)
 </script>
 
 <style scoped>
-.progress-placeholder {
-  color: #909399;
+.progress-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.progress-text {
+  flex-shrink: 0;
+  width: 38px;
+  text-align: right;
   font-size: 12px;
+  color: #606266;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-text.success {
+  color: var(--el-color-success);
+}
+
+.progress-text.exception {
+  color: var(--el-color-danger);
 }
 </style>

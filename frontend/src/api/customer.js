@@ -9,25 +9,36 @@ export function listCustomer(params) {
   })
 }
 
-// TODO V12：照着 listCustomer 的写法，补全下面 4 个方法
-//   getCustomer(id)       → GET    /customer/{id}
-//   addCustomer(data)     → POST   /customer
-//   updateCustomer(data)  → PUT    /customer
-//   delCustomer(id)       → DELETE /customer/{id}
-// 注意：路径里的 id 用模板字符串拼，例如 `/customer/${id}`
-
+// 客户详情
 export function getCustomer(id) {
-  return Promise.reject(new Error('TODO V12：getCustomer 未实现'))
+  return request({
+    url: `/customer/${id}`,
+    method: 'get'
+  })
 }
 
+// 新增客户
 export function addCustomer(data) {
-  return Promise.reject(new Error('TODO V12：addCustomer 未实现'))
+  return request({
+    url: '/customer',
+    method: 'post',
+    data
+  })
 }
 
+// 修改客户
 export function updateCustomer(data) {
-  return Promise.reject(new Error('TODO V12：updateCustomer 未实现'))
+  return request({
+    url: '/customer',
+    method: 'put',
+    data
+  })
 }
 
+// 删除客户
 export function delCustomer(id) {
-  return Promise.reject(new Error('TODO V12：delCustomer 未实现'))
+  return request({
+    url: `/customer/${id}`,
+    method: 'delete'
+  })
 }

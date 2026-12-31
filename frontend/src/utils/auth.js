@@ -22,10 +22,18 @@ export function setNickname(nickname) {
   localStorage.setItem(NICKNAME_KEY, nickname)
 }
 
+export function removeNickname() {
+  localStorage.removeItem(NICKNAME_KEY)
+}
+
 export function getRole() {
   return localStorage.getItem(ROLE_KEY) || ''
 }
 
 export function setRole(role) {
   localStorage.setItem(ROLE_KEY, role)
+}
+
+export function removeRole() {
+  localStorage.removeItem(ROLE_KEY)
 }

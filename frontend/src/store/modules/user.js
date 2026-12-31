@@ -1,19 +1,30 @@
 import { defineStore } from 'pinia'
 import { login as loginApi } from '@/api/login'
-import { getToken, setToken, removeToken, getNickname, setNickname, getRole, setRole } from '@/utils/auth'
+import {
+  getToken,
+  setToken,
+  removeToken,
+  getNickname,
+  setNickname,
+  removeNickname,
+  getRole,
+  setRole,
+  removeRole
+} from '@/utils/auth'
 
 /**
  * 用户状态（若依里对应 store/modules/user.js）
  *
- * TODO V18：把登录态管起来
- *   V18-1 login(form)：调用 loginApi(form)，成功后把 token/nickname/role 写进
- *          state 和 localStorage（setToken / setNickname / setRole）
- *   V18-2 logout()：清空 state 与 localStorage，并跳回 /login
- *   V18-3 hasPermi(perm)：角色权限判断，练习约定：
- *          admin 拥有全部权限；sales 有 'erp:customer:add'；
- *          finance 有 'fi:invoice:export'；planner 有 'mes:workOrder:report'
- *  验收见 exercises/L4-composition-state.md 第 18 题
+ * 登录态落盘到 localStorage，刷新页面不丢；按钮权限按角色映射判断。
  */
+
+// 角色 → 权限点映射（admin 全放行，单独判断）
+const ROLE_PERMISSIONS = {
+  sales: ['erp:customer:add'],
+  finance: ['fi:invoice:export'],
+  planner: ['mes:workOrder:report']
+}
+
 export const useUserStore = defineStore('user', {
   state: () => ({
     token: getToken() || '',
@@ -26,17 +37,36 @@ export const useUserStore = defineStore('user', {
   actions: {
     async login(form) {
       const res = await loginApi(form)
-      // TODO V18-1：登录成功后保存 token / nickname / role（state + localStorage）
-      //   现在只把结果返回，没落盘，所以刷新页面就丢了
+      // 后端约定 HTTP 200 里用 code 表示业务结果，失败时不落盘登录态
+      if (res.code !== 200) {
+        throw new Error(res.msg || '登录失败')
+      }
+      const { token = '', nickname = '', role = '' } = res.data || {}
+      this.token = token
+      this.nickname = nickname || '访客'
+      this.role = role
+      setToken(this.token)
+      setNickname(this.nickname)
+      setRole(this.role)
       return res
     },
-    logout() {
-      // TODO V18-2：清 token、清 state、清 localStorage，然后 router.push('/login')
-      console.warn('TODO V18-2 logout 未实现')
+    async logout() {
+      this.token = ''
+      this.nickname = '访客'
+      this.role = ''
+      removeToken()
+      removeNickname()
+      removeRole()
+      // 动态 import 避免 store 与 router 在模块初始化阶段循环依赖
+      const { default: router } = await import('@/router')
+      await router.push('/login')
     },
     hasPermi(perm) {
-      // TODO V18-3：按角色返回 true/false（admin 全放行）
-      return true
+      if (this.role === 'admin') return true
+      // 兼容传单个权限字符串或权限数组（数组任意一项满足即可）
+      const required = Array.isArray(perm) ? perm : [perm]
+      const owned = ROLE_PERMISSIONS[this.role] || []
+      return required.some((item) => owned.includes(item))
     }
   }
 })

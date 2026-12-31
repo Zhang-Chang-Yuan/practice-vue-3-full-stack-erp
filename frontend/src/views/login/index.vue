@@ -20,7 +20,7 @@
       </el-form>
 
       <div class="login-tip">
-        演示账号：admin / admin123（练习环境不做真实鉴权，登录守卫见 TODO V13）
+        演示账号：admin / admin123（练习环境不做真实鉴权）
       </div>
     </div>
   </div>
@@ -49,7 +49,6 @@ async function handleLogin() {
   loading.value = true
   try {
     const res = await userStore.login(form)
-    // 注意：登录态落盘逻辑在 store 的 TODO V18-1 里，没做之前刷新页面会丢
     ElMessage.success('登录成功：' + (res?.data?.nickname || form.username))
     router.push('/dashboard')
   } catch (e) {

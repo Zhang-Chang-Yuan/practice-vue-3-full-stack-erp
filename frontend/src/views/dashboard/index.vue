@@ -45,6 +45,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import StatCard from '@/components/StatCard/index.vue'
 import BaseChart from '@/components/BaseChart/index.vue'
 import { getKpi, getSalesTrend, getWorkOrderStatus } from '@/api/bi'
@@ -55,18 +56,45 @@ const trend = ref([])
 const workOrderStatus = ref([])
 
 /**
- * TODO V21：并行取数 + 错误兜底
- *   1) 三个接口用 Promise.all 一起发（现在是串行 await，慢 3 倍）
- *   2) 用 Promise.allSettled 的写法更好：某一个接口挂了，其它数据照样展示
- *   3) 失败时 ElMessage.error('看板数据加载失败：' + 原因)，并保留上一次的数据，不要清空
- *   4) loading 在 finally 里关掉
- * 验收：把后端停掉，刷新页面 → 页面不白屏、有错误提示、卡片显示 '--'
+ * 并行取数 + 错误兜底：
+ * - 三个接口同时发出，用 Promise.allSettled，任一接口失败不影响其它两块展示
+ * - 业务 code !== 200 也算失败；失败时保留上一次数据，不清空成 0
+ * - 汇总失败项，用 ElMessage 明确指出哪块没拿到；loading 在 finally 关闭
  */
 async function loadData() {
   loading.value = true
   try {
-    const kpiRes = await getKpi()
-    kpi.value = kpiRes.data || {}
+    const [kpiResult, trendResult, statusResult] = await Promise.allSettled([
+      getKpi(),
+      getSalesTrend(),
+      getWorkOrderStatus()
+    ])
+    const failed = []
+
+    const kpiOk = kpiResult.status === 'fulfilled' && kpiResult.value?.code === 200
+    if (kpiOk) {
+      kpi.value = kpiResult.value.data || {}
+    } else {
+      failed.push('KPI 指标')
+    }
+
+    const trendOk = trendResult.status === 'fulfilled' && trendResult.value?.code === 200
+    if (trendOk) {
+      trend.value = trendResult.value.data || []
+    } else {
+      failed.push('销售趋势')
+    }
+
+    const statusOk = statusResult.status === 'fulfilled' && statusResult.value?.code === 200
+    if (statusOk) {
+      workOrderStatus.value = statusResult.value.data || []
+    } else {
+      failed.push('工单状态')
+    }
+
+    if (failed.length) {
+      ElMessage.error('看板数据加载失败：' + failed.join('、'))
+    }
   } finally {
     loading.value = false
   }

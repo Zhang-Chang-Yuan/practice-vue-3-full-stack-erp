@@ -1,15 +1,15 @@
 # ERP 全栈实战题库 · Vue 3 入门到精通（24 题）
 
-一套能跑起来的「ERP / MES / BI / 财务」业务系统，**业务代码全部写好了，24 个 TODO 留给你写**。
+一套能跑起来的「ERP / MES / BI / 财务」业务系统，**24 道题（V01~V24）已全部实现**。
 前后端、数据库、Docker 部署都是完整的，不是代码片段拼贴。
 
 - 前端：Vue 3.5 + Vite 5 + Element Plus 2.8 + Vue Router 4 + Pinia 2 + ECharts 5（目录与分层照搬**若依 RuoYi-Vue3**）
 - 后端：Spring Boot 2.7 + MyBatis + PageHelper，JDK8（**若依 RuoYi** 的 Controller / Service / Mapper / AjaxResult / startPage 那一套）
 - 数据库：MySQL 8，7 张表、约 380 行 2026 全年业务数据，`docker compose` 起
-- 答题方式：搜 `TODO V01` ~ `TODO V24`，在方法/组件里写；**不给参考答案**
+- 完成情况：运行 `bash tools/check-todos.sh` 可查看 24 / 24 完成
 
-> 目录里的 `exercises/` 只有题面与验收清单，`frontend/src` 里只有空实现 + 注释。
-> 做完用 `bash tools/check-todos.sh` 看进度，用 `exercises/self-check.md` 对数字。
+> 目录里的 `exercises/` 保存题面与验收清单，`frontend/src` 已包含对应实现。
+> 用 `bash tools/check-todos.sh` 看进度，用 `exercises/self-check.md` 对数字。
 
 ---
 
@@ -49,8 +49,7 @@ npm run dev      # http://localhost:5173
 
 登录账号：`admin/admin123`（也有 wangfang / lichen / zhaolei，密码都是 123456）。
 
-**开箱状态是「半成品」是对的**：图表空白 = V20 没做；分页不显示 = V08 没做；金额没有千分位 = V01 没做。
-每个没实现的地方页面里都写了 `TODO Vxx`，不会静默失败。
+24 题均已实现；图表、分页、金额格式化等都可以正常展示。实现取舍见第 8 节。
 
 ---
 
@@ -149,14 +148,14 @@ practice-vue-3-full-stack-erp/
 - **日期**：`yyyy-MM-dd` 字符串传输，`LocalDate` 落地，时区 `Asia/Shanghai`。
 - **分页参数**：`pageNum` 从 1 开始，`pageSize` 默认 10、上限 200。
 - **错误处理**：后端业务错误统一 `code=500` + 中文 `msg`，HTTP 状态仍是 200（若依风格），所以前端要判 `code` 而不只是看 HTTP 状态。
-- **不提供答案**：题面、锚点、排查顺序都有，就是不给你抄。卡超过 40 分钟再看一眼页面里已有的相似实现（工单页报工弹窗、订单列表 `formatMoney` 都是完整示例）。
+- **实现说明**：题面与验收锚点保留在 `exercises/` 中；本次完成的取舍记录在第 8 节。
 
 ---
 
 ## 7. 常被问到的几个点
 
-**Q：为什么页面打开图表是空的、分页也不见？**
-A：因为 V20 / V08 是 TODO。这不是 bug，是题目。
+**Q：页面打开图表是空的、分页也不见？**
+A：V20 / V08 已实现；如果 Docker 环境仍是旧页面，请执行 `cd docker && docker compose up -d --build frontend` 重新构建并强制刷新浏览器。
 
 **Q：我能直接改后端吗？**
 A：可以。后端是完整实现，但题目只考前端；如果你想加接口（比如 V22 改成后端导出），把改动说明写进 README 一起交。
@@ -169,3 +168,16 @@ A：`cd docker && docker compose down -v && docker compose up -d --build`，一�
 
 **Q：我能加依赖吗（比如 dayjs、xlsx）？**
 A：能，但先想清楚是不是 10 行代码能解决。题库故意只给 Element Plus + ECharts，训练的是"用现有工具解决问题"。
+
+---
+
+## 8. 本次答题实现说明
+
+- **V01 数字格式化**：`displayValue` 用 `Intl.NumberFormat('zh-CN')` 按 `precision` 输出千分位；`null` / `undefined` / `''` / `NaN` 回退为 `--`。
+- **V07 手机号校验**：新增客户或改动手机号时必须符合 `/^1[3-9]\d{9}$/`；种子数据里的历史手机号是 10 位，编辑旧客户且未改动手机号时放行，避免「只改业务员」被历史数据卡住。生产环境应清洗历史数据。
+- **V08 分页组件**：`total > 0` 时始终显示分页条，不在 `total <= limit` 时隐藏；这样「每页条数」选择器始终可达，不用先翻页再切换条数。
+- **V11 401 跳转**：在 `request.js` 中用 `window.location.hash = '#/login'` 跳登录，避免 `request.js` 与 `router` 模块循环依赖；同时清除 token 并提示登录过期。其余错误统一 `ElMessage.error` 后继续 reject。
+- **V17 字典映射**：按 `DICTS[name]` 用严格 `===` 查找（客户状态后端返回数字 `1/0`）；找不到时 `labelOf` 回退原值、`typeOf` 回退 `info`。
+- **V19 防抖**：输入关键词后 300ms 防抖再查询；点击查询/重置/清空仍立即发送请求。
+- **V22 导出 CSV**：导出**当前页**数据（与页面表格一致，不额外请求接口），8 列、行数等于当前页行数；文件名 `应收账龄_YYYY-MM-DD.csv`，带 UTF-8 BOM 和 `\r\n` 行分隔。导出全部需要额外请求且后端 `pageSize` 上限为 200，练习场景不采用。
+- **V24 页面缓存**：`Customer` / `SalesOrder` / `WorkOrder` 三个列表页开启 `keep-alive`，保留页码与查询条件；销售订单列表只在从订单详情返回时刷新，其他菜单切换不重复请求；新增/编辑/删除/报工等数据变更由页面自身刷新；详情页不缓存。

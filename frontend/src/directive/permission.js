@@ -3,15 +3,24 @@ import { useUserStore } from '@/store/modules/user'
 /**
  * 按钮权限指令：v-hasPermi="['erp:customer:add']"
  *
- * TODO V23：实现权限控制
- *   1) 从 useUserStore() 拿 hasPermi
- *   2) binding.value 是权限数组，只要有一个不满足就 el.parentNode.removeChild(el)
- *   3) 注意：指令在 mounted 时执行，此时 pinia 已安装，可以在函数内部再调 useUserStore()
- * 现在什么都不做，所以按钮永远显示
+ * 在 mounted / updated 时读取当前用户权限：binding.value 支持权限字符串或数组，
+ * 任意一项满足即保留元素，否则把元素从 DOM 中移除。
+ * 注意：useUserStore() 必须在钩子函数内部调用（模块顶层执行时 pinia 还没安装）。
  */
+function applyPermission(el, binding) {
+  const userStore = useUserStore()
+  const required = Array.isArray(binding.value) ? binding.value : [binding.value]
+  if (!userStore.hasPermi(required)) {
+    // parentNode 可能已被移除，用可选链兜底
+    el.parentNode?.removeChild(el)
+  }
+}
+
 export default {
   mounted(el, binding) {
-    const need = binding.value
-    console.log('TODO V23 权限指令未实现', need)
+    applyPermission(el, binding)
+  },
+  updated(el, binding) {
+    applyPermission(el, binding)
   }
 }

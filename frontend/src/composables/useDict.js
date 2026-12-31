@@ -30,22 +30,27 @@ export const DICTS = {
 }
 
 /**
- * TODO V17：补两个映射函数
- *   labelOf(value)：拿到字典项的中文；找不到时返回 value 本身（保证不显示空白）
- *   typeOf(value)：拿到 el-tag 的 type；找不到返回 'info'
- * 现在 labelOf 直接返回原值、typeOf 总是 info，所以状态标签全是灰色的
+ * 在 DICTS[name] 里按 value 查找字典项。
+ * labelOf(value)：找不到时回退为 value 本身，保证不显示空白。
+ * typeOf(value)：找不到时回退为 'info'（灰色 tag）。
+ * 说明：这里用 === 严格比较，客户状态字典的 value 是后端返回的数字 1/0；
+ * 如果后续后端改成返回字符串 "1"/"0"，需要改成宽松比较或统一转成字符串。
  */
 export function useDict(name) {
   const options = computed(() => DICTS[name] || [])
 
+  function findItem(value) {
+    return (DICTS[name] || []).find((item) => item.value === value)
+  }
+
   function labelOf(value) {
-    // TODO V17-1
-    return value
+    const item = findItem(value)
+    return item ? item.label : value
   }
 
   function typeOf(value) {
-    // TODO V17-2
-    return 'info'
+    const item = findItem(value)
+    return item ? item.type : 'info'
   }
 
   return { options, labelOf, typeOf }

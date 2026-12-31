@@ -19,29 +19,26 @@
           />
         </el-form-item>
 
-        <!-- TODO V06-1：行业下拉（el-select 里用 v-for 渲染 INDUSTRIES 选项，加 clearable） -->
         <el-form-item label="行业">
           <el-select v-model="query.industry" placeholder="全部" clearable style="width: 150px" @change="handleQuery">
-            <!-- 你的 el-option 写在这里 -->
+            <el-option v-for="i in INDUSTRIES" :key="i" :label="i" :value="i" />
           </el-select>
         </el-form-item>
 
-        <!-- TODO V06-2：状态下拉（数据来自 useDict('customerStatus').options） -->
         <el-form-item label="状态">
           <el-select v-model="query.status" placeholder="全部" clearable style="width: 130px" @change="handleQuery">
-            <!-- 你的 el-option 写在这里 -->
+            <el-option v-for="d in dict.options.value" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
 
         <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery">查询</el-button>
-          <!-- TODO V06-3：重置按钮 → resetQuery()（要真的把条件清空再查一次） -->
           <el-button icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
 
         <div class="spacer" />
 
-        <!-- v-hasPermi：按钮权限指令（见 V23），未实现前按钮一直显示 -->
+        <!-- v-hasPermi：按钮权限指令（见 V23） -->
         <el-button v-hasPermi="['erp:customer:add']" type="primary" icon="Plus" @click="openDialog()">
           新增客户
         </el-button>
@@ -55,21 +52,23 @@
         <el-table-column prop="contact" label="联系人" width="100" />
         <el-table-column prop="phone" label="联系电话" width="140" />
         <el-table-column prop="salesman" label="业务员" width="100" />
-
-        <!--
-          TODO V02-1：信用额度列（prop=creditLimit）
-            要求：右对齐 + 千分位 + 两位小数（3,500,000.00），表头写「信用额度(元)」
-            提示：用 el-table-column 的 #default="{ row }" 插槽
-          TODO V02-2：状态列
-            要求：用 dict.typeOf(row.status) 给 el-tag 上色，内容用 dict.labelOf(row.status)
-                  （字典函数本身也是 TODO V17，所以先做 V17 这里才有颜色）
-          TODO V02-3：操作列（宽 140，fixed="right"）
-            要求：编辑按钮 → openDialog(row)；删除按钮 → handleDelete(row)
-                  删除前用 ElMessageBox.confirm 二次确认
-        -->
+        <el-table-column prop="creditLimit" label="信用额度(元)" width="150" align="right">
+          <template #default="{ row }">{{ formatMoney(row.creditLimit) }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="dict.typeOf(row.status)" size="small">{{ dict.labelOf(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="140" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
+            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
       </el-table>
 
-      <!-- 分页：分页组件本身是 TODO V08 -->
+      <!-- 分页 -->
       <Pagination
         v-model:page="query.pageNum"
         v-model:limit="query.pageSize"
@@ -128,6 +127,8 @@ import { listCustomer, addCustomer, updateCustomer, delCustomer } from '@/api/cu
 import { useDict } from '@/composables/useDict'
 import { useDebounce } from '@/composables/useDebounce'
 
+defineOptions({ name: 'Customer' })
+
 const INDUSTRIES = ['汽车零部件', '电子制造', '家电装配', '机械装备', '新能源']
 const dict = useDict('customerStatus')
 
@@ -163,20 +164,20 @@ function handleQuery() {
   getList()
 }
 
-// TODO V06-3
+// 重置：清空查询条件并重新请求，不能只清 UI（否则表格还挂着旧结果）
 function handleReset() {
-  // 提示：把 name / industry / status 清空（undefined），pageNum 归 1，然后 getList()
-  ElMessage.info('TODO V06：重置还没实现')
+  query.name = ''
+  query.industry = undefined
+  query.status = undefined
+  query.pageNum = 1
+  getList()
 }
 
-/**
- * TODO V19：给输入框套一层防抖
- *   1) const debouncedSearch = useDebounce(() => handleQuery(), 300)
- *   2) 这里改成调 debouncedSearch()
- *   验收：连续快速输入 5 个字符，Network 里只出现 1 次 customer/list 请求
- */
+// 关键词输入防抖：连续输入只在停手 300ms 后请求一次
+const debouncedSearch = useDebounce(() => handleQuery(), 300)
+
 function handleKeywordInput() {
-  handleQuery()
+  debouncedSearch()
 }
 
 // ============ 弹窗 ============
@@ -194,36 +195,57 @@ const defaultForm = () => ({
   status: 1
 })
 const form = reactive(defaultForm())
+// 记录打开弹窗时的原始手机号：历史数据存在旧格式号码，编辑时未改动则放行校验
+const originalPhone = ref('')
 
 const rules = {
   code: [{ required: true, message: '客户编码不能为空', trigger: 'blur' }],
   name: [{ required: true, message: '客户名称不能为空', trigger: 'blur' }],
-  /**
-   * TODO V07：补齐校验规则
-   *   industry  ：必选
-   *   phone     ：必填 + 手机号格式 /^1[3-9]\d{9}$/（自定义 message「手机号格式不正确」）
-   *   creditLimit：必填 + 数字 + 大于 0（用 type: 'number'）
-   *   salesman  ：必填
-   *   status    ：必填
-   * 验收：清空行业直接点确定 → 表单项下方出现红字提示，弹窗不关闭
-   */
+  industry: [{ required: true, message: '请选择行业', trigger: 'change' }],
+  phone: [
+    { required: true, message: '联系电话不能为空', trigger: 'blur' },
+    {
+      // 新增客户或改动了手机号：必须符合 11 位手机号格式；编辑历史客户且未改动旧号码时放行
+      validator: (rule, value, callback) => {
+        if (!value) return callback()
+        if (form.id && value === originalPhone.value) return callback()
+        if (/^1[3-9]\d{9}$/.test(value)) return callback()
+        callback(new Error('手机号格式不正确'))
+      },
+      trigger: 'blur'
+    }
+  ],
+  creditLimit: [{ required: true, type: 'number', min: 1, message: '请输入大于 0 的信用额度', trigger: ['blur', 'change'] }],
+  salesman: [{ required: true, message: '业务员不能为空', trigger: 'blur' }],
+  status: [{ required: true, message: '请选择状态', trigger: 'change' }]
 }
 
 function openDialog(row) {
   Object.assign(form, defaultForm(), row || {})
+  originalPhone.value = row?.phone || ''
   dialogVisible.value = true
 }
 
-/**
- * TODO V09：提交
- *   1) await formRef.value.validate()，校验不过直接 return
- *   2) 有 form.id → updateCustomer，否则 addCustomer（两个接口在 TODO V12 里补）
- *   3) 成功：ElMessage.success、关闭弹窗、getList() 刷新
- *   4) 失败：把后端 msg 用 ElMessage.error 显示（编码重复就是走这里）
- *   5) submitting 在 finally 里复位
- */
 async function submitForm() {
-  ElMessage.warning('TODO V09：提交逻辑还没写；另外 TODO V12 的 add/update 接口也还没实现')
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    const valid = await formRef.value.validate().catch(() => false)
+    if (!valid) return
+
+    const res = form.id ? await updateCustomer(form) : await addCustomer(form)
+    if (res.code !== 200) {
+      ElMessage.error(res.msg || '保存失败')
+      return
+    }
+    ElMessage.success(form.id ? '修改成功' : '新增成功')
+    dialogVisible.value = false
+    getList()
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.msg || e?.message || '保存失败')
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function handleDelete(row) {
@@ -233,8 +255,14 @@ async function handleDelete(row) {
     ElMessage.success('删除成功')
     getList()
   } catch (e) {
-    if (e !== 'cancel') ElMessage.error('删除失败（V12 未实现时会走到这里）')
+    if (e !== 'cancel' && e !== 'close') {
+      ElMessage.error(e?.response?.data?.msg || e?.message || '删除失败')
+    }
   }
+}
+
+function formatMoney(v) {
+  return Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 onMounted(getList)

@@ -94,7 +94,7 @@ const categoryOption = computed(() => ({
   ]
 }))
 
-// 表格：TODO V16 的 useTable
+// 表格：使用 useTable 组合式函数
 const { loading, list, total, query, getList, handleQuery, resetQuery } = useTable(listArInvoice, { keyword: '' })
 
 onMounted(async () => {

@@ -4,13 +4,8 @@ import { ElMessage } from 'element-plus'
 /**
  * 列表页通用逻辑（若依里的 useTable 思路）
  *
- * TODO V16：实现 4 件事
- *   V16-1 getList()：loading=true → await api(query) → 写入 list/total → finally loading=false
- *          - 失败时 ElMessage.error 并把 list 置空
- *   V16-2 handleQuery()：pageNum 回到 1 再 getList()
- *   V16-3 resetQuery()：把 query 里除 pageNum/pageSize 之外的字段恢复成默认值，再 handleQuery()
- *   V16-4 handleSizeChange(size) / handleCurrentChange(page)：改分页参数后重新 getList()
- *  验收见 exercises/L4-composition-state.md 第 16 题
+ * 集中管理列表页的 loading / list / total / query，以及查询、重置、分页动作。
+ * 后端分页接口约定返回 { rows, total }（响应拦截器已把 response.data 拆出来）。
  *
  * @param {Function} api 列表接口，签名 (query) => Promise<{ rows, total }>
  * @param {Object}   defaultQuery 查询条件默认值
@@ -22,24 +17,54 @@ export function useTable(api, defaultQuery = {}) {
   const query = reactive({ pageNum: 1, pageSize: 10, ...defaultQuery })
 
   async function getList() {
-    // TODO V16-1
-    ElMessage.warning('TODO V16：useTable.getList 未实现')
+    loading.value = true
+    try {
+      const res = await api(query)
+      list.value = Array.isArray(res?.rows) ? res.rows : []
+      total.value = Number(res?.total ?? 0) || 0
+    } catch (error) {
+      // 失败时清空列表并提示，保证表格空但不白屏
+      list.value = []
+      total.value = 0
+      ElMessage.error(error?.response?.data?.msg || '列表数据加载失败，请稍后重试')
+    } finally {
+      loading.value = false
+    }
   }
 
   function handleQuery() {
-    // TODO V16-2
+    query.pageNum = 1
+    return getList()
   }
 
   function resetQuery() {
-    // TODO V16-3
+    // 保留用户当前选择的 pageSize，其余非分页字段恢复默认值；
+    // defaultQuery 里没有的字段置为 undefined，避免残留上一次的查询条件。
+    const currentPageSize = query.pageSize
+    for (const key of Object.keys(query)) {
+      if (key === 'pageNum' || key === 'pageSize') continue
+      query[key] = Object.prototype.hasOwnProperty.call(defaultQuery, key)
+        ? defaultQuery[key]
+        : undefined
+    }
+    for (const key of Object.keys(defaultQuery)) {
+      if (key === 'pageNum' || key === 'pageSize') continue
+      if (!(key in query)) query[key] = defaultQuery[key]
+    }
+    query.pageNum = 1
+    query.pageSize = currentPageSize
+    return handleQuery()
   }
 
   function handleSizeChange(size) {
-    // TODO V16-4
+    query.pageSize = size
+    query.pageNum = 1
+    return getList()
   }
 
   function handleCurrentChange(page) {
-    // TODO V16-4
+    query.pageNum = page
+    return getList()
   }
 
   return { loading, list, total, query, getList, handleQuery, resetQuery, handleSizeChange, handleCurrentChange }
