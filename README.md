@@ -8,8 +8,8 @@
 - 数据库：MySQL 8，7 张表、约 380 行 2026 全年业务数据，`docker compose` 起
 - 完成情况：运行 `bash tools/check-todos.sh` 可查看 24 / 24 完成
 
-> 目录里的 `exercises/` 保存题面与验收清单，`frontend/src` 已包含对应实现。
-> 用 `bash tools/check-todos.sh` 看进度，用 `exercises/self-check.md` 对数字。
+> 目录里的 `questions/01/Vxx/README.md` 保存每题题面与验收锚点，`frontend/src` 已包含对应实现。
+> 用 `bash tools/check-todos.sh` 看进度，用 `questions/01/Vxx/README.md` 的自查锚点对数字；公共数据集口径和排查顺序见 `questions/self-check.md`。
 
 ---
 
@@ -63,7 +63,7 @@ npm run dev      # http://localhost:5173
 | L4 组合式 | V16~V19 | useTable、useDict、Pinia、防抖 | 从「会写页面」到「会写项目」 |
 | L5 精通 | V20~V24 | ECharts 封装、并行取数兜底、CSV 导出、权限指令、keep-alive | 通用组件与工程细节 |
 
-逐题表（文件、TODO 标记、依赖、用时）见 `exercises/index.md`。
+逐题表（文件、TODO 标记、依赖、用时）见 `questions/index.md`。
 **建议先做 L1 全 5 题再往下**，成本低、正反馈快。
 
 ---
@@ -74,10 +74,12 @@ npm run dev      # http://localhost:5173
 practice-vue-3-full-stack-erp/
 ├── README.md                     ← 你在这里
 ├── schema-and-api.md             ← 7 张表字段 + 全部接口 + 后端代码地图
-├── exercises/
-│   ├── L1-basics.md  L2-intermediate.md  L3-intermediate.md  L4-composition-state.md  L5-advanced.md
-│   ├── index.md                  ← 24 题 ↔ TODO 编号 ↔ 文件 ↔ 依赖
-│   └── self-check.md             ← 只有「应该有多少」，不给答案
+├── questions/                    ← 题目根目录（questions 是期目录的父级）
+│   ├── index.md                  ← 出题范围与 24 题索引（题号 ↔ TODO ↔ 文件 ↔ 依赖）
+│   ├── L1-basics.md … L5-advanced.md  ← 出题范围
+│   ├── self-check.md             ← 数据集口径与排查顺序
+│   └── 01/                       ← 第 01 期（当前 24 题全部归入本期）
+│       └── V01/ … V24/           ← 每题一个目录，内含 README.md
 ├── tools/
 │   ├── check-todos.sh            ← 扫描 TODO，输出每题完成情况
 │   └── smoke-api.sh              ← 后端接口冒烟
@@ -123,7 +125,7 @@ practice-vue-3-full-stack-erp/
 - 前端用 Vue 3 + Element Plus（若依新分支 RuoYi-Vue3 的技术栈），不是 Vue 2 + Element UI。
 - 没有 Lombok（避免 IDE 插件差异导致编译不过），实体是纯 getter/setter。
 
-想换成真若依继续练：把 `backend` 的 `domain/service/mapper` 照抄进去、前端把 `views/api` 拷进 ruoyi-ui，路由按 `exercises/index.md` 里的一一对应即可。
+想换成真若依继续练：把 `backend` 的 `domain/service/mapper` 照抄进去、前端把 `views/api` 拷进 ruoyi-ui，路由按 `questions/index.md` 里的一一对应即可。
 
 ---
 
@@ -131,7 +133,7 @@ practice-vue-3-full-stack-erp/
 
 | 维度 | 权重 | 看什么 |
 |---|---|---|
-| 功能正确性 | 30 | 验收清单逐条过；数字对不对得上 `exercises/self-check.md` |
+| 功能正确性 | 30 | 验收清单逐条过；数字对不对得上各题 `README.md` 的自查锚点 |
 | 边界与健壮性 | 20 | null / 空数组 / 0 / 超长文本 / 后端挂掉 / 快速连点 |
 | 代码质量 | 20 | 命名、重复代码、computed vs watch 的选择、有没有 `console.log` 残留 |
 | Vue 特性使用是否恰当 | 15 | 该用 computed 的地方没用 watch；该拆组件的地方堆在一个文件；`v-if` vs `v-show` |
@@ -148,7 +150,7 @@ practice-vue-3-full-stack-erp/
 - **日期**：`yyyy-MM-dd` 字符串传输，`LocalDate` 落地，时区 `Asia/Shanghai`。
 - **分页参数**：`pageNum` 从 1 开始，`pageSize` 默认 10、上限 200。
 - **错误处理**：后端业务错误统一 `code=500` + 中文 `msg`，HTTP 状态仍是 200（若依风格），所以前端要判 `code` 而不只是看 HTTP 状态。
-- **实现说明**：题面与验收锚点保留在 `exercises/` 中；本次完成的取舍记录在第 8 节。
+- **实现说明**：题面与验收锚点保留在 `questions/01/<题目>/README.md` 中；本次完成的取舍记录在第 8 节。
 
 ---
 
@@ -161,7 +163,7 @@ A：V20 / V08 已实现；如果 Docker 环境仍是旧页面，请执行 `cd do
 A：可以。后端是完整实现，但题目只考前端；如果你想加接口（比如 V22 改成后端导出），把改动说明写进 README 一起交。
 
 **Q：check-todos.sh 显示"完成"但页面还是不对？**
-A：它只检查 `TODO Vxx` 注释有没有被删。真正的验收看 `exercises/self-check.md` 的数字和你自己的验收清单。
+A：它只检查 `TODO Vxx` 注释有没有被删。真正的验收看各题 `README.md` 的自查锚点和自己的验收清单（公共口径见 `questions/self-check.md`）。
 
 **Q：数据被我改乱了怎么办？**
 A：`cd docker && docker compose down -v && docker compose up -d --build`，一分钟回到初始状态。

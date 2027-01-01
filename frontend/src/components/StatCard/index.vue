@@ -35,7 +35,7 @@ const props = defineProps({
 })
 
 /**
- * 数字展示（验收见 exercises/L1-basics.md 第 1 题）
+ * 数字展示（验收见 questions/01/V01/README.md）
  *   1) value 为 null / undefined / '' → 返回 '--'
  *   2) 数字按 precision 四舍五入后「千分位」展示，例如 27747133.4 + precision 2 → 27,747,133.40
  *   3) 非数字（NaN）同样兜底为 '--'，避免出现 NaN
